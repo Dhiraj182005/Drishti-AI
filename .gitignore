@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Environment / secrets
+.env
+
+# Model weights & data (large files)
+models/*
+!models/.gitkeep
+*.pt
+*.onnx
+ml/datasets/
+runs/
+
+# Test media
+tests/videos/*
+!tests/videos/.gitkeep
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
