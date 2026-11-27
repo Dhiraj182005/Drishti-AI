@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Drishti AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- The whole screen is one button, so a blind user can tap anywhere. -->
+  <button id="start" class="fullscreen-button" aria-label="Tap anywhere to start Drishti">
+    <span class="title">Drishti</span>
+    <span class="hint">Tap anywhere to start</span>
+  </button>
+
+  <!-- After starting, a tap anywhere means "I'm about to ask a question". -->
+  <main id="live" hidden aria-label="Tap anywhere, then ask a question">
+    <video id="camera" playsinline muted autoplay aria-hidden="true"></video>
+
+    <!-- Screen readers announce changes here; sighted helpers can read it too. -->
+    <p id="status" class="status" role="status" aria-live="polite">Starting…</p>
+    <p id="last-alert" class="alert" aria-live="assertive"></p>
+
+    <details class="debug">
+      <summary>Debug</summary>
+      <dl>
+        <dt>Connection</dt><dd id="d-conn">–</dd>
+        <dt>Frames sent</dt><dd id="d-sent">0</dd>
+        <dt>Round trip</dt><dd id="d-rtt">–</dd>
+        <dt>Server time</dt><dd id="d-server">–</dd>
+        <dt>Objects / obstacles</dt><dd id="d-objects">–</dd>
+        <dt>Microphone</dt><dd id="d-mic">–</dd>
+        <dt>Heard</dt><dd id="d-heard">–</dd>
+      </dl>
+    </details>
+  </main>
+
+  <canvas id="frame" hidden></canvas>
+  <script src="app.js"></script>
+</body>
+</html>

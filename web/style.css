@@ -1,0 +1,64 @@
+/* High contrast, large text: for low-vision users and sighted helpers. */
+:root {
+  --bg: #000;
+  --fg: #fff;
+  --accent: #ffd400;
+  --urgent: #ff4d4d;
+  --muted: #9a9a9a;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.fullscreen-button {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: var(--bg);
+  color: var(--fg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  cursor: pointer;
+}
+
+.fullscreen-button .title { font-size: 3.5rem; font-weight: 800; color: var(--accent); }
+.fullscreen-button .hint { font-size: 1.6rem; }
+.fullscreen-button:focus-visible { outline: 6px solid var(--accent); outline-offset: -6px; }
+
+main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 16px;
+  gap: 12px;
+}
+
+video {
+  width: 100%;
+  max-height: 50vh;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #111;
+}
+
+.status { font-size: 1.5rem; margin: 0; }
+.alert { font-size: 2rem; font-weight: 800; margin: 0; color: var(--accent); min-height: 2.4em; }
+.alert.urgent { color: var(--urgent); }
+
+.debug { color: var(--muted); font-size: 0.95rem; }
+.debug dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 0; }
+.debug dt { font-weight: 600; }
+.debug dd { margin: 0; font-variant-numeric: tabular-nums; }

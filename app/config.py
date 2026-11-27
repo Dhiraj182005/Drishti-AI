@@ -16,6 +16,18 @@ class Settings(BaseSettings):
     # Comma-separated list, e.g. "http://localhost:3000,https://myapp.com" or "*"
     cors_origins: str = "*"
 
+    # --- Vision ---
+    # Path to YOLO weights. If the file doesn't exist, Ultralytics downloads it on first run.
+    yolo_model: str = "models/yolo11n.pt"
+    detection_confidence: float = 0.35
+    # Images are shrunk so the longest side is at most this many pixels (faster, same accuracy for YOLO).
+    image_max_side: int = 640
+    # Intent classifier trained by `python -m ml.train_intent`. If missing, keyword rules are used.
+    intent_model: str = "models/intent_classifier.joblib"
+
+    # Set to false to skip loading AI models at startup (useful for quick tests).
+    load_models: bool = True
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

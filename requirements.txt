@@ -2,6 +2,20 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic-settings>=2.4
+python-multipart>=0.0.9   # file uploads
+websockets>=12            # WebSocket server support + scripts/live_client.py
+
+# Vision
+# PyTorch: install the CPU build first (smaller), or the CUDA build for an NVIDIA GPU:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+ultralytics>=8.3          # YOLO (pulls in torch, opencv-python, numpy)
+pillow>=10.0
+numpy>=1.26
+
+# Intent classifier (ml/train_intent.py)
+scikit-learn>=1.5
+joblib>=1.4
 
 # Testing
 pytest>=8.3
