@@ -11,6 +11,7 @@ const CONFIG = {
   stillAfterMs: 4000,   // the phone counts as "still" after this long without movement
   frameWidth: 640,      // frames are resized to this width before sending
   jpegQuality: 0.7,
+  encodeTimeoutMs: 1500, // give up on a frame whose JPEG encoding never finishes
   staleFrameMs: 2000,   // if no reply for this long, stop waiting and send a new frame
   reconnectMs: 2000,
   armedMs: 7000,        // after "Drishti" or a tap, the next sentence is a question for this long
@@ -36,6 +37,10 @@ const WAKE_WORDS = [
   "dishti", "disti", "christy", "kristi", "kristy", "trishti", "rishti",
 ];
 const WAKE_RE = new RegExp(`^(?:hey |hi |ok |okay )?(?:${WAKE_WORDS.join("|")})\\b[\\s,.!?]*(.*)$`, "i");
+
+// Demo mode (open /?demo): plays web/demo/demo.webm instead of using the camera, for demos and
+// testing on a computer. Make the video with `python -m scripts.make_demo_video`.
+const DEMO = new URLSearchParams(location.search).has("demo");
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -114,16 +119,25 @@ function setStatus(text) {
 
 els.start.addEventListener("click", start);
 setSpeechRate(speechRate);
+if (DEMO) document.title = "Drishti AI (demo)";
+
+// Typed questions (in the debug panel): for testing without a microphone, and for demos.
+$("ask-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = $("ask-text");
+  const text = input.value.trim();
+  if (text) sendQuestion(text.replace(WAKE_RE, "$1").trim() || text);
+  input.value = "";
+});
 prepareInBackground();
 
 async function prepareInBackground() {
   try {
-    const permission = await navigator.permissions?.query({ name: "camera" });
+    const permission = DEMO ? { state: "granted" } : await navigator.permissions?.query({ name: "camera" });
     if (permission?.state === "granted") {
       await startCamera();
-      connect();
-      scheduleCapture();
-      setStatus("Ready. Tap anywhere to start.");
+      ensureConnected();
+      if (!started) setStatus("Ready. Tap anywhere to start.");
     }
   } catch { /* permissions API not available: everything starts on the first tap instead */ }
 }
@@ -142,7 +156,7 @@ async function start() {
 
   if (!cameraReady) {
     try {
-      await startCamera();
+      await startCamera();   // waits for the background start if it's still running
     } catch (err) {
       const msg = window.isSecureContext
         ? "I can't open the camera. Please allow camera access."
@@ -155,22 +169,41 @@ async function start() {
     }
   }
 
+  // If playback was deferred while the page was in the background, the tap can resume it.
+  if (els.video.paused) els.video.play().catch(() => {});
   await keepScreenOn();
-  if (!ws) {
-    connect();
-    scheduleCapture();
-  }
+  ensureConnected();
   setupVoice();
 }
 
-async function startCamera() {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-    audio: false,
+// Started once and shared: if the user taps while the background start is still opening the
+// camera, both wait for the same attempt instead of a second one interrupting the first.
+let cameraStarting = null;
+
+function startCamera() {
+  cameraStarting = cameraStarting || openCamera().catch((err) => {
+    cameraStarting = null;  // allow a retry on the next tap
+    throw err;
   });
-  els.video.srcObject = stream;
-  await els.video.play();
+  return cameraStarting;
+}
+
+async function openCamera() {
+  if (DEMO) {
+    // Demo mode: a looping video stands in for the camera; everything else is the real pipeline.
+    els.video.src = "demo/demo.webm";
+    els.video.loop = true;
+  } else {
+    // Only this can really fail (permission denied, no camera, not HTTPS).
+    els.video.srcObject = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+  }
   cameraReady = true;
+  // play() can be refused while the page is in the background ("paused to save power"). The
+  // camera is still open: playback resumes when the page is visible again (visibilitychange).
+  await els.video.play().catch((err) => console.warn("Video playback deferred:", err.name));
 }
 
 // ---------------------------------------------------------------- screen wake lock + visibility
@@ -327,6 +360,13 @@ function sendQuestion(text) {
 
 // ---------------------------------------------------------------- WebSocket
 
+// One connection and one frame loop, however many times startup code asks for them.
+function ensureConnected() {
+  if (ws) return;
+  connect();
+  scheduleCapture();
+}
+
 function connect() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/live`);
@@ -420,10 +460,14 @@ function grabJpeg(maxSide, quality) {
   canvas.width = Math.round(vw * scale);
   canvas.height = Math.round(vh * scale);
   canvas.getContext("2d").drawImage(els.video, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => {
+  const encoded = new Promise((resolve) => {
     canvas.toBlob(async (blob) => resolve(blob ? new Uint8Array(await blob.arrayBuffer()) : null),
       "image/jpeg", quality);
   });
+  // The browser sometimes never calls back (e.g. while throttling a background page). Without a
+  // time limit the frame loop would wait forever and obstacle alerts would silently stop.
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), CONFIG.encodeTimeoutMs));
+  return Promise.race([encoded, timeout]);
 }
 
 // Binary message: 1-byte kind + 4-byte big-endian id + JPEG.

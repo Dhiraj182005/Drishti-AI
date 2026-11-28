@@ -185,7 +185,7 @@ def test_clean_answer(raw, spoken):
 
 def test_local_prompt_has_instruction_and_question():
     prompt = build_prompt("What colour is the bus?")
-    assert "blind person" in prompt and prompt.endswith("Question: What colour is the bus?")
+    assert "blind" in prompt and "holding" not in prompt and prompt.endswith("Question: What colour is the bus?")
 
 
 @pytest.mark.slow

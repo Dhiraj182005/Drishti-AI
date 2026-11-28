@@ -76,7 +76,7 @@ def test_repeat(assistant):
 
 def test_not_yet_available_features_say_so(assistant):
     session = session_with([])
-    assert "isn't available yet" in ask(assistant, "how much money is this", session).text
+    assert "isn't available" in ask(assistant, "how much money is this", session).text
 
 
 def test_free_question_falls_back_to_description(assistant):

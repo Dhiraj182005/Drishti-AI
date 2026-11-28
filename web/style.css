@@ -62,3 +62,14 @@ video {
 .debug dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 0; }
 .debug dt { font-weight: 600; }
 .debug dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.ask-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.ask-form label { width: 100%; color: var(--fg); }
+.ask-form input {
+  flex: 1; min-width: 0; font-size: 1.1rem; padding: 10px;
+  background: #111; color: var(--fg); border: 2px solid var(--muted); border-radius: 8px;
+}
+.ask-form button {
+  font-size: 1.1rem; padding: 10px 18px; border: none; border-radius: 8px;
+  background: var(--accent); color: #000; font-weight: 700;
+}

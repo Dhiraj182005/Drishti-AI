@@ -24,9 +24,11 @@ from app.skills.scene import VisionAnswer, VisionError, to_speech
 logger = logging.getLogger(__name__)
 
 # Small models follow short, concrete instructions best. Long system prompts get ignored or echoed.
+# Note: an earlier version said "a blind person who is holding a phone camera", and the model
+# answered in the first person ("I'm holding a phone camera and looking at..."). Keep it about the view.
 INSTRUCTION = (
-    "You are helping a blind person who is holding a phone camera. "
-    "Answer in one or two short, complete sentences. "
+    "Describe the camera view for a blind listener. "
+    "Answer in one or two short, complete sentences about what is visible. "
     "If there is any danger, such as stairs, traffic or an obstacle, mention it first. "
     "Say where things are using left, right or ahead."
 )

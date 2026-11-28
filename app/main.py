@@ -61,6 +61,7 @@ async def lifespan(app: FastAPI):
     app.state.detector = None
     app.state.text_reader = None
     app.state.vision = None
+    app.state.currency = None
     if settings.load_models:
         from app.skills.detection import ObjectDetector
 
@@ -71,6 +72,12 @@ async def lifespan(app: FastAPI):
             languages = [lang.strip() for lang in settings.ocr_languages.split(",") if lang.strip()]
             app.state.text_reader = TextReader(languages)
         app.state.vision = _create_vision()
+        if Path(settings.currency_model).exists():
+            from app.skills.currency import CurrencyClassifier
+
+            app.state.currency = CurrencyClassifier(settings.currency_model)
+        else:
+            logger.warning("No currency model at %s: run `python -m ml.currency.train`", settings.currency_model)
 
     # Without models (tests), the router uses keyword rules only, so results are deterministic.
     router = IntentRouter(settings.intent_model if settings.load_models else None)
@@ -78,6 +85,8 @@ async def lifespan(app: FastAPI):
         router,
         text_reader=app.state.text_reader,
         vision=app.state.vision,
+        currency=app.state.currency,
+        currency_threshold=settings.currency_threshold,
         still_max_side=settings.still_max_side,
         still_timeout_s=settings.still_timeout_s,
     )

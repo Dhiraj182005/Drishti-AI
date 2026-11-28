@@ -24,6 +24,7 @@ from app.core.spatial import locate
 from app.live.alert_manager import format_alert
 from app.live.obstacle import find_obstacles
 from app.live.session import LiveSession
+from app.skills.currency import CurrencyClassifier, describe_currency
 from app.skills.ocr import TextReader, compose_reading
 from app.skills.scene import VisionError, VisionModel, VisionRefused
 
@@ -63,12 +64,16 @@ class Assistant:
         router: IntentRouter,
         text_reader: TextReader | None = None,
         vision: VisionModel | None = None,
+        currency: CurrencyClassifier | None = None,
+        currency_threshold: float = 0.7,
         still_max_side: int = 960,
         still_timeout_s: float = 2.5,
     ):
         self.router = router
         self.text_reader = text_reader
         self.vision = vision
+        self.currency = currency
+        self.currency_threshold = currency_threshold
         self.still_max_side = still_max_side
         self.still_timeout_s = still_timeout_s
 
@@ -116,7 +121,7 @@ class Assistant:
         if intent == Intent.READ_TEXT:
             return await self._read_text(session)
         if intent == Intent.CURRENCY:
-            return "Recognizing money isn't available yet. It's coming soon."
+            return await self._recognise_currency(session)
         if intent == Intent.DESCRIBE_SCENE:
             return await self._ask_vision(DESCRIBE_QUESTION, session, original=question)
 
@@ -189,6 +194,17 @@ class Assistant:
         blocks = await run_in_threadpool(self.text_reader.read, image)
         blurry = BLUR_WARNING in check_quality(image).warnings
         return compose_reading(blocks, image_blurry=blurry)
+
+    async def _recognise_currency(self, session: LiveSession) -> str:
+        if self.currency is None:
+            return "Recognising money isn't available right now."
+        image = await self._best_image(session)
+        if image is None:
+            return "I can't see anything yet. Hold the note in front of the camera."
+        result = await run_in_threadpool(self.currency.classify, image)
+        logger.info("Currency: %s (%.2f, runner-up %s) in %.0f ms",
+                    result.label, result.confidence, result.runner_up, result.latency_ms)
+        return describe_currency(result, self.currency_threshold)
 
     @staticmethod
     def _check_path(question: str, session: LiveSession) -> str:

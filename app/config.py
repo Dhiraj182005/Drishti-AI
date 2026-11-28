@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     # Put ANTHROPIC_API_KEY=... in .env (never commit it).
     anthropic_api_key: SecretStr | None = None
 
+    # --- Currency (trained by `python -m ml.currency.train`; skipped if the file is missing) ---
+    currency_model: str = "models/currency_cls.pt"
+    # Below this confidence the app says "I'm not sure" (chosen from ml/currency/RESULTS.md:
+    # at 0.8 the model answers for 95% of notes and is right 99.1% of the time).
+    currency_threshold: float = 0.8
+
     # Intent classifier trained by `python -m ml.train_intent`. If missing, keyword rules are used.
     intent_model: str = "models/intent_classifier.joblib"
 

@@ -89,6 +89,35 @@ warm-up at startup.
 Try a single photo at `POST /debug/ask` in `/docs`. If the model fails or takes over 12 s, the app
 answers from the object detector instead, so the user always hears something.
 
+## Recognising money (custom-trained model)
+
+"Drishti, how much is this note?" is answered by a YOLO11n classifier fine-tuned on Indian
+banknotes (₹10, ₹20, ₹50, ₹100, ₹200, ₹500, ₹2000). Full report: [ml/currency/RESULTS.md](ml/currency/RESULTS.md).
+
+| Metric (581 held-out test notes) | Result |
+|---|---|
+| Top-1 accuracy | **97.8%** |
+| At the app's 0.8 confidence threshold | answers for 95.0% of notes, **99.1%** of those correct |
+| CPU time per image | ~43 ms · model size 3.2 MB |
+
+How it was built (`ml/currency/`):
+- **Data:** the [Indian Currency Dataset](https://doi.org/10.17632/48ympv8jjf.1) (Veeramsetty, Singal & Badal, 2020, CC BY 4.0).
+- **No data leakage:** its ~10,400 files are augmented copies of 4,086 original photos, so the
+  train/val/test split (70/15/15) is done **by original photo** and checked: 0 originals appear in two
+  splits. One copy per original is used; training adds its own augmentation (lighting, partial
+  covering) but **no mirror flips**, since real notes are never mirrored.
+- **Safe answers:** a wrong amount is worse than none. Below 0.8 confidence the app says it isn't
+  sure and how to hold the note; below 0.65 it says it can't recognise a note. On photos with no
+  money at all (street, people, wall, noise, darkness) confidence never went above 0.59, so
+  the app never names an amount for them.
+- **₹2000 notes** are recognised, with a reminder that they've been withdrawn from circulation.
+
+Reproduce: `python -m ml.currency.prepare_dataset` (downloads ~3.8 GB, keeps ~170 MB), then
+`python -m ml.currency.train` (~40 min on a laptop CPU).
+
+Limitations: one note at a time (no totals for several notes yet); the photos come from one phone
+in 2019, so new note designs, very worn notes and unusual lighting may do worse.
+
 ## Voice intent classifier
 
 Questions are routed by keyword rules first, then a TF-IDF (character n-grams) + Logistic
@@ -173,6 +202,6 @@ pytest -m "not slow"   # fast unit/API tests only
 - [x] Section 4 — Read text (OCR)
 - [x] Section 5 — Scene description + visual Q&A (free local SmolVLM2, optional Claude)
 - [x] Section 6 — Accessible always-on client (phone test pending)
-- [ ] Section 7 — Indian currency recognition
+- [x] Section 7 — Indian currency recognition (97.8% test accuracy)
 - [ ] Section 8 — Performance & deployment
 - [ ] Section 9 — Evaluation & showcase
