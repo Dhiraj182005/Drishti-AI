@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.live.protocol import ProtocolError, pack_frame, unpack_frame
+from app.live.protocol import ImageKind, ProtocolError, pack_frame, pack_image, unpack_image
 from app.main import app
 from app.skills.detection import Detection
 
@@ -46,13 +46,20 @@ def live_client():
 # ---------------------------------------------------------------- protocol
 
 def test_frame_pack_roundtrip():
-    frame_id, jpeg = unpack_frame(pack_frame(42, b"\xff\xd8jpeg"))
-    assert frame_id == 42 and jpeg == b"\xff\xd8jpeg"
+    kind, frame_id, jpeg = unpack_image(pack_frame(42, b"\xff\xd8jpeg"))
+    assert kind == ImageKind.LIVE and frame_id == 42 and jpeg == b"\xff\xd8jpeg"
 
 
-def test_frame_too_short_is_rejected():
+def test_still_pack_roundtrip():
+    kind, capture_id, _ = unpack_image(pack_image(ImageKind.STILL, 3, b"\xff\xd8"))
+    assert kind == ImageKind.STILL and capture_id == 3
+
+
+def test_bad_messages_are_rejected():
     with pytest.raises(ProtocolError):
-        unpack_frame(b"\x00\x01")
+        unpack_image(b"\x00\x01")                       # too short
+    with pytest.raises(ProtocolError):
+        unpack_image(b"\x07\x00\x00\x00\x01\xff\xd8")   # unknown kind
 
 
 # ---------------------------------------------------------------- websocket

@@ -19,13 +19,14 @@ from app.config import get_settings
 from app.core.assistant import Assistant
 from app.core.image_utils import (
     DARK_THRESHOLD,
+    ImageQuality,
     InvalidImageError,
     check_quality,
     decode_image,
     resize_max_side,
 )
-from app.live.obstacle import find_obstacles
-from app.live.protocol import ProtocolError, status, unpack_frame
+from app.live.obstacle import Level, find_obstacles
+from app.live.protocol import ImageKind, ProtocolError, status, unpack_image
 from app.live.session import LiveSession
 from app.skills.detection import ObjectDetector
 
@@ -62,6 +63,11 @@ async def live(ws: WebSocket) -> None:
 
     assistant: Assistant = ws.app.state.assistant
     session = LiveSession()
+
+    async def request_capture(capture_id: int, max_side: int) -> None:
+        await sender.send({"type": "capture", "id": capture_id, "max_side": max_side})
+
+    session.request_capture = request_capture
     await sender.send(status("Drishti is ready.", "ready"))
     logger.info("Live session started")
 
@@ -90,10 +96,10 @@ async def _answer_question(
 ) -> None:
     """Runs as its own task so slow answers never hold up obstacle alerts."""
     started = time.perf_counter()
+    action = None
     try:
         answer = await assistant.answer(text, session)
-        reply = answer.text
-        intent = answer.intent.value
+        reply, intent, action = answer.text, answer.intent.value, answer.action
     except Exception:
         logger.exception("Failed to answer %r", text)
         reply, intent = "Sorry, something went wrong. Please try again.", "error"
@@ -107,8 +113,23 @@ async def _answer_question(
         "question": text,
         "intent": intent,
         "text": reply,
+        "action": action,
+        # The phone stores these and sends them back after a reconnect, so voice settings survive it.
+        "settings": session_settings(session),
         "server_ms": round((time.perf_counter() - started) * 1000, 1),
     })
+
+
+def session_settings(session: LiveSession) -> dict:
+    return {"alerts_paused": session.alerts_paused, "urgent_alerts_only": session.urgent_alerts_only}
+
+
+def apply_settings(session: LiveSession, payload: dict) -> None:
+    """Restore settings the phone remembered (e.g. after the connection dropped)."""
+    if isinstance(payload.get("alerts_paused"), bool):
+        session.alerts_paused = payload["alerts_paused"]
+    if isinstance(payload.get("urgent_alerts_only"), bool):
+        session.urgent_alerts_only = payload["urgent_alerts_only"]
 
 
 async def _receive_loop(
@@ -125,10 +146,13 @@ async def _receive_loop(
                 await sender.send(status("Frame too large", "error"))
                 continue
             try:
-                frame_id, jpeg = unpack_frame(data)
+                kind, image_id, jpeg = unpack_image(data)
             except ProtocolError:
                 continue
-            session.put_frame(frame_id, jpeg)
+            if kind == ImageKind.LIVE:
+                session.put_frame(image_id, jpeg)
+            else:
+                session.put_still(image_id, jpeg)
 
         elif message.get("text") is not None:
             try:
@@ -138,6 +162,8 @@ async def _receive_loop(
             kind = payload.get("type")
             if kind == "ping":
                 await sender.send({"type": "pong"})
+            elif kind == "settings":
+                apply_settings(session, payload)
             elif kind == "question":
                 text = str(payload.get("text", ""))[:MAX_QUESTION_CHARS]
                 task = asyncio.create_task(
@@ -161,12 +187,13 @@ async def _process_loop(sender: _Sender, session: LiveSession, detector: ObjectD
 
         detections = await run_in_threadpool(detector.detect, image)
         obstacles = find_obstacles(detections)
-        session.latest_image = image
-        session.latest_image_at = time.monotonic()
-        session.latest_detections = detections
+        quality = check_quality(image)  # ~2 ms; sharpness picks the best recent frame for reading
+        session.remember(image, detections, quality.sharpness)
 
         # While paused, skip the alert manager entirely, so obstacles still present on
         # "resume" are treated as new and announced.
+        if session.urgent_alerts_only:
+            obstacles = [o for o in obstacles if o.level == Level.URGENT]
         alert = None if session.alerts_paused else session.alerts.update(obstacles)
 
         if alert:
@@ -181,7 +208,7 @@ async def _process_loop(sender: _Sender, session: LiveSession, detector: ObjectD
                 "frame": frame_id,
             })
         elif not detections:
-            await _maybe_warn_quality(sender, session, image)
+            await _maybe_warn_dark(sender, session, quality)
 
         server_ms = (time.perf_counter() - received_at) * 1000
         session.stats.frames_processed += 1
@@ -195,13 +222,12 @@ async def _process_loop(sender: _Sender, session: LiveSession, detector: ObjectD
         })
 
 
-async def _maybe_warn_quality(sender: _Sender, session: LiveSession, image) -> None:
+async def _maybe_warn_dark(sender: _Sender, session: LiveSession, quality: ImageQuality) -> None:
     """If the camera sees nothing because it's too dark, say so occasionally (never silent on failure).
 
     Only darkness is reported in live mode: plain walls and floors have no texture and would be
     wrongly flagged as "blurry" all the time.
     """
-    quality = check_quality(image)
     if quality.brightness >= DARK_THRESHOLD:
         return
     now = time.monotonic()

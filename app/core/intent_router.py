@@ -24,11 +24,16 @@ class Intent(str, Enum):
     READ_TEXT = "read_text"            # "Read this" / "What is written here?"
     CURRENCY = "currency"              # "How much is this note?"
     ASK_QUESTION = "ask_question"      # anything else about the view: "Is the door open?"
+    PATH_CHECK = "path_check"          # "Is it safe to walk forward?" - answered by the obstacle detector
     # Control commands (rules only)
     PAUSE = "pause"
     RESUME = "resume"
     REPEAT = "repeat"
     HELP = "help"
+    SPEAK_FASTER = "speak_faster"
+    SPEAK_SLOWER = "speak_slower"
+    FEWER_ALERTS = "fewer_alerts"      # only urgent (close) obstacles
+    MORE_ALERTS = "more_alerts"        # back to all obstacle alerts
 
 
 @dataclass(frozen=True)
@@ -84,6 +89,13 @@ _CONTROL_RULES = [
     (Intent.RESUME, re.compile(r"^(resume|start( alerts?)?|unmute|continue|start again)$")),
     (Intent.REPEAT, re.compile(r"^(repeat|say (that|it) again|again|what did you say|pardon|come again)$")),
     (Intent.HELP, re.compile(r"^(help|what can you do|how do i use (this|you)|commands)$")),
+    (Intent.SPEAK_FASTER, re.compile(r"^((speak|talk|go) faster|faster|speed up)( please)?$")),
+    (Intent.SPEAK_SLOWER, re.compile(r"^((speak|talk|go) slower|slower|slow down)( please)?$")),
+    (Intent.FEWER_ALERTS, re.compile(
+        r"^((fewer|less) (alerts|warnings)|only (urgent|important|close) (alerts|warnings|things)|"
+        r"urgent only|too many (alerts|warnings))( please)?$"
+    )),
+    (Intent.MORE_ALERTS, re.compile(r"^((more|all) (alerts|warnings)|warn me about everything)( please)?$")),
 ]
 
 _KEYWORD_RULES = [
@@ -96,6 +108,14 @@ _KEYWORD_RULES = [
         r"what can you see|what is here|what's here|look around|scene)\b"
     )),
 ]
+
+# Safety questions about the way ahead. Answered from measured obstacles, never by a guessing model.
+_PATH_PATTERN = re.compile(
+    r"\b(safe to (walk|go|move|cross|step)|can i (walk|go|move|cross|step)|"
+    r"(is|are) (the )?(way|path|road|street) (clear|free|safe|blocked)|clear (way|path)|"
+    r"anything in (my|the) (way|path)|something in (my|the) (way|path)|blocking (my|the) (way|path)|"
+    r"(is|what's|what is) blocking)\b"
+)
 
 _FIND_PATTERN = re.compile(r"\b(is there|are there|where is|where are|where's|find|any|see a|see an|see my)\b")
 
@@ -112,6 +132,9 @@ def route_by_rules(text: str) -> IntentResult | None:
     for intent, pattern in _CONTROL_RULES:
         if pattern.match(t):
             return IntentResult(intent, 1.0, "rules")
+
+    if _PATH_PATTERN.search(t):
+        return IntentResult(Intent.PATH_CHECK, 0.9, "rules")
 
     # "Is there a chair?" -> find. Checked before "describe" so "is there a chair in front of me" is a find.
     target = extract_object(t)

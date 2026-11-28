@@ -11,6 +11,9 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 DARK_THRESHOLD = 40.0  # mean brightness (0-255) below this = too dark
 BLUR_THRESHOLD = 60.0  # variance of the Laplacian below this = too blurry
 
+DARK_WARNING = "It's very dark. Try turning on a light."
+BLUR_WARNING = "The image is blurry. Hold the phone still."
+
 
 class InvalidImageError(ValueError):
     """The uploaded bytes are not a readable image."""
@@ -59,7 +62,7 @@ def check_quality(image: np.ndarray) -> ImageQuality:
 
     warnings = []
     if brightness < DARK_THRESHOLD:
-        warnings.append("It's very dark. Try turning on a light.")
+        warnings.append(DARK_WARNING)
     elif sharpness < BLUR_THRESHOLD:
-        warnings.append("The image is blurry. Hold the phone still.")
+        warnings.append(BLUR_WARNING)
     return ImageQuality(brightness=round(brightness, 1), sharpness=round(sharpness, 1), warnings=warnings)

@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +23,33 @@ class Settings(BaseSettings):
     detection_confidence: float = 0.35
     # Images are shrunk so the longest side is at most this many pixels (faster, same accuracy for YOLO).
     image_max_side: int = 640
+    # --- Reading text (OCR) ---
+    ocr_enabled: bool = True
+    # EasyOCR language codes, comma-separated. Hindi: "en,hi". Marathi: "en,mr".
+    ocr_languages: str = "en"
+    # Size of the still photo requested from the phone for reading. Bigger = smaller text readable,
+    # but slower: on CPU, EasyOCR took ~1.8 s at 960px vs ~4 s at 1280px. With a GPU, use 1280+.
+    still_max_side: int = 960
+    still_timeout_s: float = 2.5
+
+    # --- Scene description / visual questions ---
+    # "local"  = free open-source model on this machine (SmolVLM2), no API key, works offline
+    # "claude" = Anthropic API (smarter, paid, needs ANTHROPIC_API_KEY)
+    # "none"   = object detector only
+    vlm_provider: str = "local"
+    vlm_timeout_s: float = 12.0
+
+    # Local model (Hugging Face id). Downloaded once to ~/.cache/huggingface.
+    local_vlm_model: str = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"
+    local_vlm_max_new_tokens: int = 60
+
+    # Claude settings (only used when vlm_provider=claude)
+    vlm_model: str = "claude-opus-5-5"
+    # Thinking effort: low = fastest answers. Raise to "medium" if answers seem shallow.
+    vlm_effort: str = "low"
+    # Put ANTHROPIC_API_KEY=... in .env (never commit it).
+    anthropic_api_key: SecretStr | None = None
+
     # Intent classifier trained by `python -m ml.train_intent`. If missing, keyword rules are used.
     intent_model: str = "models/intent_classifier.joblib"
 

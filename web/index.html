@@ -4,7 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
+  <meta name="description" content="Hands-free assistant for blind and low-vision people.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Drishti AI</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,13 +36,14 @@
         <dt>Round trip</dt><dd id="d-rtt">–</dd>
         <dt>Server time</dt><dd id="d-server">–</dd>
         <dt>Objects / obstacles</dt><dd id="d-objects">–</dd>
+        <dt>Frames per second</dt><dd id="d-fps">–</dd>
+        <dt>Speech rate</dt><dd id="d-rate">–</dd>
         <dt>Microphone</dt><dd id="d-mic">–</dd>
         <dt>Heard</dt><dd id="d-heard">–</dd>
       </dl>
     </details>
   </main>
 
-  <canvas id="frame" hidden></canvas>
   <script src="app.js"></script>
 </body>
 </html>

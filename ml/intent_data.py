@@ -53,13 +53,22 @@ TEMPLATES = {
     ],
     "ask_question": [
         "what colour is this", "what color is this shirt", "is the door open", "is the light on",
-        "is it day or night", "is the road clear", "is it safe to cross", "what is this",
+        "is it day or night", "what is this",
         "what am i holding", "what is in my hand", "is this ripe", "does this match",
         "what fruit is this", "is the stove on", "is the floor wet", "what is the weather like",
         "is anyone looking at me", "is the tap running", "how many fingers am i holding up",
         "is this clean", "what brand is this", "what shape is this", "is the traffic light red",
         "what does this person look like", "is this food cooked", "which way should i go",
         "what is on the plate", "is the gate closed",
+    ],
+    "path_check": [
+        "is it safe to walk forward", "is it safe to walk", "can i walk forward", "can i go ahead",
+        "is the way clear", "is the path clear", "is the road clear", "is it safe to cross",
+        "can i cross the road", "is anything in my way", "is something blocking my path",
+        "what is blocking me", "is there anything in front of me that i might hit",
+        "can i move forward safely", "is the path free", "am i going to bump into something",
+        "is the street safe to cross", "should i stop", "is it safe to step forward",
+        "any obstacles ahead",
     ],
 }
 
@@ -109,6 +118,15 @@ TEST = [
     ("what am i holding in my hand", "ask_question"),
     ("is the signal green", "ask_question"),
     ("does my shirt look ok", "ask_question"),
+    # path_check
+    ("can i keep walking", "path_check"),
+    ("is my way clear", "path_check"),
+    ("is it safe to move ahead", "path_check"),
+    ("will i hit anything if i walk", "path_check"),
+    ("is anything blocking the way", "path_check"),
+    ("can i cross now", "path_check"),
+    ("is the road safe", "path_check"),
+    ("is there an obstacle in front", "path_check"),
 ]
 
 

@@ -87,3 +87,11 @@ def test_trained_model_is_used_when_rules_dont_match(tmp_path):
     result = router.route("what denomination is it")
     assert result.source == "model"
     assert result.intent == Intent.CURRENCY
+
+
+@pytest.mark.parametrize("text", [
+    "is it safe to walk forward", "can i cross the road", "is the path clear",
+    "is anything in my way", "what is blocking me",
+])
+def test_path_check_questions(rules_router, text):
+    assert rules_router.route(text).intent == Intent.PATH_CHECK

@@ -13,6 +13,16 @@ ultralytics>=8.3          # YOLO (pulls in torch, opencv-python, numpy)
 pillow>=10.0
 numpy>=1.26
 
+# Reading text (OCR). Downloads its models (~100 MB) to ~/.EasyOCR on first start.
+easyocr>=1.7
+
+# Scene description / visual questions.
+# Local (default, free): SmolVLM2 via Hugging Face transformers (~2 GB model download on first start).
+transformers>=5.0
+num2words           # needed by the SmolVLM2 processor
+# Optional paid alternative (VLM_PROVIDER=claude): needs ANTHROPIC_API_KEY in .env.
+anthropic>=2.0
+
 # Intent classifier (ml/train_intent.py)
 scikit-learn>=1.5
 joblib>=1.4

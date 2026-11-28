@@ -4,6 +4,7 @@ Run with:  uvicorn app.main:app --reload
 """
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -22,19 +23,64 @@ setup_logging(settings.log_level)
 logger = logging.getLogger("drishti")
 
 
+def _create_vision():
+    """The vision-language model for scene description / visual questions (see VLM_PROVIDER)."""
+    provider = settings.vlm_provider.lower()
+
+    if provider == "local":
+        from app.skills.local_vision import LocalVision
+
+        return LocalVision(
+            settings.local_vlm_model,
+            max_new_tokens=settings.local_vlm_max_new_tokens,
+            timeout_s=settings.vlm_timeout_s,
+        )
+
+    if provider == "claude":
+        api_key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
+        if not (api_key or os.environ.get("ANTHROPIC_API_KEY")):
+            logger.warning(
+                "VLM_PROVIDER=claude but no ANTHROPIC_API_KEY found: detailed questions will use "
+                "object detection only. Add ANTHROPIC_API_KEY=... to .env, or use VLM_PROVIDER=local."
+            )
+            return None
+        from app.skills.scene import ClaudeVision
+
+        logger.info("Vision model: %s (effort %s)", settings.vlm_model, settings.vlm_effort)
+        return ClaudeVision(settings.vlm_model, settings.vlm_effort, settings.vlm_timeout_s, api_key)
+
+    if provider != "none":
+        logger.warning("Unknown VLM_PROVIDER=%r; using object detection only", provider)
+    return None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: load AI models ONCE and keep them on app.state so every request reuses them.
     logger.info("%s v%s starting (%s)", settings.app_name, settings.version, settings.environment)
     app.state.detector = None
+    app.state.text_reader = None
+    app.state.vision = None
     if settings.load_models:
         from app.skills.detection import ObjectDetector
 
         app.state.detector = ObjectDetector(settings.yolo_model, settings.detection_confidence)
+        if settings.ocr_enabled:
+            from app.skills.ocr import TextReader
+
+            languages = [lang.strip() for lang in settings.ocr_languages.split(",") if lang.strip()]
+            app.state.text_reader = TextReader(languages)
+        app.state.vision = _create_vision()
 
     # Without models (tests), the router uses keyword rules only, so results are deterministic.
     router = IntentRouter(settings.intent_model if settings.load_models else None)
-    app.state.assistant = Assistant(router)
+    app.state.assistant = Assistant(
+        router,
+        text_reader=app.state.text_reader,
+        vision=app.state.vision,
+        still_max_side=settings.still_max_side,
+        still_timeout_s=settings.still_timeout_s,
+    )
     yield
     # Shutdown: release resources here.
     logger.info("Shutting down")
